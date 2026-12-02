@@ -11,6 +11,26 @@ const SUPPORTED_PLATFORMS = /** @type {const} */ ([
 /** @type {{ atMs: number; message: string } | null} */
 let lastError = null;
 
+/**
+ * Contadores acumulados desde el arranque del servidor, por plataforma.
+ * Sirven para comparar Android vs iOS tras un culto sin depender de que
+ * alguien avise de un corte: cuantas veces se reconecta un oyente y por que
+ * se cierran sus sockets.
+ * @typedef {{ identifies: number; reconnects: number; closes: Record<string, number> }} PlatformListenerStats
+ * @returns {Record<string, PlatformListenerStats>}
+ */
+function emptyListenerStats() {
+  /** @type {Record<string, PlatformListenerStats>} */
+  const out = {};
+  for (const platform of SUPPORTED_PLATFORMS) {
+    out[platform] = { identifies: 0, reconnects: 0, closes: {} };
+  }
+  return out;
+}
+
+/** @type {Record<string, PlatformListenerStats>} */
+let listenerStatsByPlatform = emptyListenerStats();
+
 /** @type {Record<string, { atMs: number; socketIdSuffix: string }>} */
 const lastBroadcasterRegistration = {
   es: { atMs: 0, socketIdSuffix: "" },
@@ -43,6 +63,35 @@ export function recordBroadcasterRegistration(language, socketId) {
     atMs: Date.now(),
     socketIdSuffix: socketIdSuffix(socketId),
   };
+}
+
+/**
+ * @param {string | null | undefined} platform
+ */
+function normalizePlatform(platform) {
+  return SUPPORTED_PLATFORMS.includes(platform) ? platform : "unknown";
+}
+
+/**
+ * Un cliente se identifica (cada conexion WebSocket nueva lo hace una vez).
+ * @param {string | null | undefined} platform
+ * @param {{ reconnected?: boolean }} [opts] reconnected: el servidor ya conocia
+ * a ese cliente (duplicado reemplazado o idioma restaurado).
+ */
+export function recordListenerIdentify(platform, opts = {}) {
+  const stats = listenerStatsByPlatform[normalizePlatform(platform)];
+  stats.identifies += 1;
+  if (opts.reconnected) stats.reconnects += 1;
+}
+
+/**
+ * Se cierra el socket de un oyente (con idioma elegido).
+ * @param {string | null | undefined} platform
+ * @param {string} closeKind etiqueta de describeCloseCode()
+ */
+export function recordListenerClose(platform, closeKind) {
+  const stats = listenerStatsByPlatform[normalizePlatform(platform)];
+  stats.closes[closeKind] = (stats.closes[closeKind] ?? 0) + 1;
 }
 
 /**
@@ -85,13 +134,6 @@ export function countClientsByRole(clients, openState = WS_OPEN) {
   }
 
   return { idle, broadcaster, listener, listenersByLanguage };
-}
-
-/**
- * @param {string | null | undefined} platform
- */
-function normalizePlatform(platform) {
-  return SUPPORTED_PLATFORMS.includes(platform) ? platform : "unknown";
 }
 
 /**
@@ -172,6 +214,21 @@ function lastRegistrationSnapshot(registrations) {
   return out;
 }
 
+/** Copia de los contadores para no exponer el estado interno. */
+function listenerStatsSnapshot() {
+  /** @type {Record<string, PlatformListenerStats>} */
+  const out = {};
+  for (const platform of SUPPORTED_PLATFORMS) {
+    const row = listenerStatsByPlatform[platform];
+    out[platform] = {
+      identifies: row.identifies,
+      reconnects: row.reconnects,
+      closes: { ...row.closes },
+    };
+  }
+  return out;
+}
+
 /**
  * @param {object} input
  * @param {Iterable<ClientLike>} input.clients
@@ -198,6 +255,7 @@ export function buildSignalingMetricsPayload(input) {
       input.sessionStore,
       input.listenerBackgroundGraceMs ?? 0
     ),
+    listenerEventsByPlatform: listenerStatsSnapshot(),
     activeBroadcasters: activeBroadcastersSnapshot(input.broadcasters),
     lastBroadcasterRegistration: lastRegistrationSnapshot(
       lastBroadcasterRegistration
@@ -213,6 +271,7 @@ export function buildSignalingMetricsPayload(input) {
 
 export function resetSignalingMetricsForTests() {
   lastError = null;
+  listenerStatsByPlatform = emptyListenerStats();
   for (const lang of SUPPORTED_LANGS) {
     lastBroadcasterRegistration[lang] = { atMs: 0, socketIdSuffix: "" };
   }

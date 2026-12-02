@@ -40,6 +40,8 @@ import { isDuplicateBroadcasterRegistration } from "./broadcasterRegister.js";
 import {
   buildSignalingMetricsPayload,
   recordBroadcasterRegistration,
+  recordListenerClose,
+  recordListenerIdentify,
   recordSignalingError,
 } from "./signalingMetrics.js";
 import { registerGracefulShutdown } from "./gracefulShutdown.js";
@@ -451,6 +453,10 @@ function handleWsIdentify(ws, data) {
     },
   });
 
+  recordListenerIdentify(ws.platform, {
+    reconnected: replacedDuplicate || Boolean(restoredLanguage),
+  });
+
   signalingLog.verbose("ws.client.identified", {
     clientId: ws.id,
     platform: ws.platform ?? "unknown",
@@ -741,6 +747,8 @@ wss.on("connection", (ws) => {
           reason: closeKind,
         });
       }
+
+      recordListenerClose(ws.platform, closeKind);
 
       const disconnectPayload = {
         ...buildClientLogContext(ws),

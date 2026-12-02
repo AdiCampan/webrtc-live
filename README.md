@@ -101,7 +101,7 @@ El servidor solo **reenvía señalización WebRTC** (SDP / ICE); el audio va ent
 - **Debouncing del mensaje `listeners-count`** para que reconectar muchos oyentes no dispare un broadcast global por usuario en cascada (menos tráfico WS cuando hay pico).
 - **Logging legible en Render** (frases en español, una línea por evento) con slug técnico al final para filtrar; opcionalmente JSON con `SIGNALING_LOG_FORMAT=json`.
 - **`GET /health`**, antes del SPA (`index.html`), devuelve JSON (`ok`, `uptimeSeconds`, `websocketClients`) para vigilar uptime desde cron u otros sistemas.
-- **`GET /signaling/metrics`**: snapshot operativo (oyentes por idioma y plataforma, broadcasters activos, último error registrado).
+- **`GET /signaling/metrics`**: snapshot operativo (oyentes por idioma y plataforma, broadcasters activos, último error registrado). Incluye `listenerEventsByPlatform`: por plataforma (`web`, `android`, `ios`, `unknown`), cuántas conexiones (`identifies`), cuántas fueron reconexiones de un oyente ya conocido (`reconnects`) y los cierres de socket por motivo (`closes`, p. ej. `abnormal_no_close_frame`, `stale_connection`). Son contadores acumulados desde el último arranque del servidor, para comparar Android con iOS tras un culto.
 
 **Variables útiles en Render**
 
