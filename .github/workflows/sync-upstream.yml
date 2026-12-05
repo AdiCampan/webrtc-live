@@ -39,3 +39,18 @@ jobs:
           git push \
             "https://oauth2:${UPSTREAM_TOKEN}@github.com/${UPSTREAM_REPO}.git" \
             "HEAD:refs/heads/${UPSTREAM_BRANCH}"
+
+      - name: Trigger Render deploy
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${RENDER_DEPLOY_HOOK}" ]; then
+            echo "RENDER_DEPLOY_HOOK secret is not configured; skipping Render deploy."
+            exit 0
+          fi
+
+          curl --fail --silent --show-error --max-time 30 \
+            --request POST "${RENDER_DEPLOY_HOOK}" > /dev/null
+          echo "Render deploy triggered."
