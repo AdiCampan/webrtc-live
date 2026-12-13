@@ -5,15 +5,13 @@ import Listener from "./Listener";
 import "./App.css";
 import Countdown from "./Countdown";
 import Login from "./Login";
-import spanishFlag from "./Assets/spanish-flag4.webp";
-import englishFlag from "./Assets/english-flag.webp";
-import romanianFlag from "./Assets/romanian-flag2.webp";
+import Motif from "./Motif";
+import StitchMeter from "./StitchMeter";
 import logo from "./Assets/logo2.webp";
 import {
   MapPin,
   Phone,
   Mail,
-  Clock,
   Globe,
   Youtube,
   MessageCircle,
@@ -56,6 +54,10 @@ function App() {
   // Usuario logueado y rol
   const [user, setUser] = useState(null);
   const [role, setRole] = useState(null);
+  // El acceso de traductores ya no está en la portada: se abre desde el pie o con #traductores
+  const [showAccess, setShowAccess] = useState(
+    () => typeof window !== "undefined" && window.location.hash === "#traductores"
+  );
 
   // NUEVO ESTADO: reconexión WebSocket y broadcast
   const [reconnecting, setReconnecting] = useState(false);
@@ -114,7 +116,7 @@ function App() {
       const data = await res.json();
 
       if (!res.ok || !data.success) {
-        alert("❌ No se pudo actualizar la fecha. Inténtalo otra vez.");
+        alert("No se pudo actualizar la fecha. Inténtalo otra vez.");
         return;
       }
 
@@ -124,7 +126,7 @@ function App() {
       // 🔹 Mensaje de éxito con animación
       const box = document.createElement("div");
       box.className = "event-saved-toast";
-      box.innerText = "📅 ¡Fecha guardada correctamente!";
+      box.innerText = "¡Fecha guardada correctamente!";
       document.body.appendChild(box);
 
       setTimeout(() => {
@@ -132,7 +134,7 @@ function App() {
         setTimeout(() => box.remove(), 500);
       }, 2000);
     } catch (err) {
-      alert("⚠️ Error de conexión con el servidor.");
+      alert("Error de conexión con el servidor.");
       console.error(err);
     }
   };
@@ -402,202 +404,265 @@ function App() {
   // Si estamos reconectando, mantenemos la UI visible
   if (!ws && !reconnecting)
     return (
-      <div className="loading-screen">
-        <div className="logo-pulse">⛪</div>
-        <p>Conectando con EBEN-EZER Media...</p>
+      <div className="loading-screen" role="status" aria-live="polite">
+        <img className="loading-logo" src={logo} alt="" width="72" height="72" />
+        <Motif name="cruz" cell={7} />
+        <p>Conectando con la transmisión…</p>
       </div>
     );
 
+  const anyLive = activeLanguages.es || activeLanguages.en || activeLanguages.ro;
+  const LANGS = [
+    { code: "es", word: "Escucha", name: "Español", cta: "Escuchar en español", motif: "rombo" },
+    { code: "en", word: "Listen", name: "English", cta: "Listen in English", motif: "cruz" },
+    { code: "ro", word: "Ascultă", name: "Română", cta: "Ascultă în română", motif: "zig" },
+  ];
+  const SCHEDULE = [
+    ["Domingos", "10:00–12:00 y 18:00–20:00"],
+    ["Martes", "20:00–21:30"],
+    ["Jueves", "20:00–21:30"],
+  ];
+
   return (
     <div className="App">
-      <div className="grid-layout">
-        {/* COLUMNA IZQUIERDA */}
-        <div className="left-column">
+      <header className="topbar">
+        <div className="brand">
+          <img src={logo} alt="Logotipo de la iglesia EBEN-EZER" width="48" height="48" />
+          <div>
+            <div className="brand-name">EBEN-EZER</div>
+            <div className="brand-sub">Iglesia Pentecostală Rumană · Castellón</div>
+          </div>
+        </div>
+        {reconnecting && (
+          <span className="topbar-status" role="status">
+            <span className="lamp lamp-warn" aria-hidden="true" />
+            Reconectando…
+          </span>
+        )}
+      </header>
+
+      <section className="hero">
+        <div className="hero-copy">
+          <p className="kicker">Traducción en vivo</p>
+          <h1>Escucha el culto en tu idioma</h1>
+          <p className="lead">
+            En la iglesia o viendo el directo en YouTube. Pulsa un idioma cuando
+            esté en directo.
+          </p>
+        </div>
+        <div className="live-card">
+          <p className="live-state">
+            <span className={`lamp ${anyLive ? "lamp-live" : "lamp-off"}`} aria-hidden="true" />
+            {anyLive ? "En directo ahora" : "Sin emisión ahora"}
+          </p>
+          <p className="live-title-text">Traducción en vivo</p>
+          <p className="live-schedule">Domingos 10:00–12:00 y 18:00–20:00</p>
+          <div className="live-meter">
+            <StitchMeter ambient active={anyLive} />
+          </div>
+        </div>
+      </section>
+      <div className="hem" aria-hidden="true">
+        <Motif name="rombo" cell={9} />
+      </div>
+
+      {user && (
+        <section className="session-bar">
+          <p>
+            Conectado como <strong>{user.role}</strong>
+          </p>
+          <button
+            className="btn btn-ghost btn-small"
+            onClick={() => {
+              setUser(null);
+              setRole(null);
+            }}
+          >
+            Cerrar sesión
+          </button>
+        </section>
+      )}
+
+      {(nextEvent || role?.role === "broadcaster") && (
+        <section className="next-event">
           <Countdown
             targetDate={nextEvent}
             onSetTargetDate={handleSetNextEvent}
             role={role?.role}
           />
+        </section>
+      )}
 
-          {!user ? (
-            <Login
-              onLogin={(data) => {
-                setUser(data);
-                if (data.role === "broadcaster") {
-                  setRole({ role: "broadcaster" });
-                }
-              }}
-            />
-          ) : (
-            <div className="logout-box">
-              <p>
-                Conectado como <strong>{user.role}</strong>
-              </p>
-              <button
-                className="btn-logout"
-                onClick={() => {
-                  setUser(null);
-                  setRole(null);
-                }}
-              >
-                Cerrar sesión
-              </button>
-            </div>
-          )}
+      {!role && (
+        <section className="lang-bands" aria-label="Elegir idioma">
+          {LANGS.map(({ code, word, name, cta, motif }) => {
+            const isActive = activeLanguages[code] || activeLanguage === code;
+            const count = listenerCounts[code] || 0;
+            return (
+              <div className={`lang-band lang-${code} ${isActive ? "is-live" : "is-off"}`} key={code}>
+                <div className="lang-main">
+                  <p className="lang-state">
+                    <span className={`lamp ${isActive ? "lamp-live" : "lamp-off"}`} aria-hidden="true" />
+                    {name} · {isActive ? "En directo" : "Sin emisión"}
+                    {isActive && count > 0 && (
+                      <span className={`listener-count ${pop ? "pop" : ""}`}>
+                        {" "}· {count} {count === 1 ? "oyente" : "oyentes"}
+                      </span>
+                    )}
+                  </p>
+                  <h2 className="lang-word">{word}</h2>
+                </div>
+                <div className="lang-motif">
+                  <Motif name={motif} cell={9} dashed={!isActive} faded={!isActive} />
+                </div>
+                <button
+                  className="btn btn-band"
+                  onClick={() => setRole({ role: "listener", language: code })}
+                >
+                  {isActive ? cta : name}
+                </button>
+              </div>
+            );
+          })}
+        </section>
+      )}
+
+      {shouldShowPlatformCounts && (
+        <div className="platform-counts-card" aria-live="polite">
+          <span className="platform-counts-title">Oyentes por origen</span>
+          <div className="platform-counts-grid">
+            <span className="platform-count">
+              <Globe size={16} aria-hidden="true" />
+              Web: {listenerPlatformCounts.web}
+            </span>
+            <span className="platform-count">
+              <FaAndroid size={16} aria-hidden="true" />
+              Android: {listenerPlatformCounts.android}
+            </span>
+            <span className="platform-count">
+              <FaApple size={16} aria-hidden="true" />
+              iPhone: {listenerPlatformCounts.ios}
+            </span>
+          </div>
         </div>
+      )}
 
-        {/* COLUMNA CENTRAL */}
-        <div className="center-column">
-          <h1 className="live-title">TRADUCCIÓN EN VIVO</h1>
+      {role?.role === "listener" && (
+        <section className="listener-container">
+          <Listener
+            signalingServer={ws}
+            language={role.language}
+            setRole={setRole}
+            onBackgroundTick={handleBackgroundTick}
+          />
+        </section>
+      )}
 
-          {/* Caja de texto central */}
-          <div className="info-box">
-            Bienvenidos a la transmisión en vivo con traducción simultánea de
-            Iglesia Pentecostal Rumana EBEN-EZER Castellon de la Plana <br />
-            <br /> El horario de las emisiones será:
-            <ul>
-              <li>Domingos 10:00 -12:00 y 18:00 - 20:00</li>
-              <li>Martes 20:00 - 21:30</li>
-              <li>Jueves 20:00 -21:30 </li>
-            </ul>
+      {role?.role === "broadcaster" && user?.token && (
+        <section className="broadcaster-section">
+          <Broadcaster
+            signalingServer={ws}
+            setRole={setRole}
+            token={user.token}
+            onLanguageActive={(lang) => {
+              setActiveLanguage(lang);
+              lastBroadcastLangRef.current = lang;
+            }}
+            onBroadcastingState={(isBroadcasting) => {
+              broadcastingRef.current = isBroadcasting;
+            }}
+            reconnecting={reconnecting}
+          />
+        </section>
+      )}
+
+      {!user && showAccess && (
+        <section className="access-section" id="traductores">
+          <Login
+            onLogin={(data) => {
+              setUser(data);
+              if (data.role === "broadcaster") {
+                setRole({ role: "broadcaster" });
+              }
+            }}
+          />
+        </section>
+      )}
+
+      {!role && (
+        <section className="app-section">
+          <div>
+            <h2>Mejor desde la aplicación</h2>
+            <p>Para una mejor experiencia, instala y escucha desde la aplicación.</p>
+            <div className="app-download-icons">
+              <a
+                href="https://apps.apple.com/app/traducci%C3%B3n-en-vivo/id6759227856"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-dark"
+              >
+                <FaApple size={20} aria-hidden="true" />
+                App Store
+              </a>
+              <a
+                href="https://play.google.com/store/apps/details?id=com.cds.eben_ezer_live"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-dark"
+              >
+                <FaAndroid size={20} aria-hidden="true" />
+                Play Store
+              </a>
+            </div>
+          </div>
+          <div className="app-note">
+            <h3>Si usas Android</h3>
+            <p>
+              En algunos móviles el ahorro de batería congela la app con la
+              pantalla apagada y la traducción se corta. Al abrirla, pulsa
+              «Ajustar» y elige «No optimizar» o «Sin restricciones».
+            </p>
+          </div>
+        </section>
+      )}
+
+      <section className="info-section">
+        <div className="info-block">
+          <h2>Horario de cultos</h2>
+          <dl className="schedule">
+            {SCHEDULE.map(([day, hours]) => (
+              <div key={day}>
+                <dt>{day}</dt>
+                <dd>{hours}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="muted">
             Si necesitas auriculares o adaptadores, contacta con el equipo de
             sonido. ¡Gracias por acompañarnos!
-            <br />
-            <br />
-            <div className="app-download-prompt">
-              Para una mejor experiencia, instala y escucha desde la aplicación:
-              <div className="app-download-icons" style={{ display: 'flex', gap: '15px', justifyContent: 'center', marginTop: '15px' }}>
-                <a href="https://apps.apple.com/app/traducci%C3%B3n-en-vivo/id6759227856" target="_blank" rel="noopener noreferrer" className="app-download-btn btn-apple" title="Descargar para Apple">
-                  <FaApple size={22} />
-                  App Store
-                </a>
-                <a href="https://play.google.com/store/apps/details?id=com.cds.eben_ezer_live" target="_blank" rel="noopener noreferrer" className="app-download-btn btn-android" title="Descargar para Android">
-                  <FaAndroid size={22} />
-                  Play Store
-                </a>
-              </div>
-            </div>
-          </div>
-
-          {/* Botones de escuchar solo si no se ha seleccionado rol */}
-          {!role && (
-            <div className="language-buttons">
-              {[
-                { code: "es", label: "Escucha", img: spanishFlag },
-                { code: "en", label: "Listen", img: englishFlag },
-                { code: "ro", label: "Ascultă", img: romanianFlag },
-              ].map(({ code, label, img }) => {
-                const isActive =
-                  activeLanguages[code] || activeLanguage === code;
-                const count = listenerCounts[code] || 0; // Número de oyentes siempre confiable
-
-                return (
-                  <div className="language-option" key={code}>
-                    {isActive && (
-                      <div className="onair-badge">
-                        ONAIR
-                        <span className={`listener-count ${pop ? "pop" : ""}`}>
-                          {/* {currentCount > 0 ? `👂 ${currentCount}` : ""} */}
-                          {count > 0 ? `👂 ${count}` : ""}
-                        </span>
-                      </div>
-                    )}
-
-                    <button
-                      className={`btn-language ${isActive ? "active" : ""}`}
-                      onClick={() =>
-                        setRole({ role: "listener", language: code })
-                      }
-                    >
-                      <img src={img} alt={label} />
-                    </button>
-                    <span className="btn-label">{label}</span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {shouldShowPlatformCounts && (
-            <div className="platform-counts-card" aria-live="polite">
-              <span className="platform-counts-title">Oyentes por origen</span>
-              <div className="platform-counts-grid">
-                <span className="platform-count">
-                  <Globe size={16} />
-                  Web: {listenerPlatformCounts.web}
-                </span>
-                <span className="platform-count">
-                  <FaAndroid size={16} />
-                  Android: {listenerPlatformCounts.android}
-                </span>
-                <span className="platform-count">
-                  <FaApple size={16} />
-                  iPhone: {listenerPlatformCounts.ios}
-                </span>
-              </div>
-            </div>
-          )}
-
-          {/* Listener */}
-          {role?.role === "listener" && (
-            <div className="listener-container">
-              <Listener
-                signalingServer={ws}
-                language={role.language}
-                setRole={setRole}
-                onBackgroundTick={handleBackgroundTick}
-              />
-            </div>
-          )}
-
-          {/* Broadcaster */}
-          {role?.role === "broadcaster" && user?.token && (
-            <Broadcaster
-              signalingServer={ws}
-              setRole={setRole}
-              token={user.token}
-              onLanguageActive={(lang) => {
-                setActiveLanguage(lang);
-                lastBroadcastLangRef.current = lang;
-              }}
-              onBroadcastingState={(isBroadcasting) => {
-                broadcastingRef.current = isBroadcasting;
-              }}
-              reconnecting={reconnecting}
-            />
-          )}
+          </p>
         </div>
-
-        {/* COLUMNA DERECHA */}
-        <div className="right-column">
-          <div className="logo-placeholder">
-            <img src={logo} alt="logo" />
-          </div>
-
-          <div className="text-box right">
-            <p>
-              <MapPin className="inline-icon" /> <strong>Dirección:</strong>{" "}
-              Camí de la Donació, 89, 12004, Castellón de la Plana
-            </p>
-            <p>
-              <Phone className="inline-icon" /> <strong>Teléfono:</strong> +34
-              687-210-586
-            </p>
-            <p>
-              <Mail className="inline-icon" /> <strong>Email:</strong>{" "}
-              biserica_ebenezer@yahoo.es
-            </p>
-            <p>
-              <Clock className="inline-icon" /> <strong>Horario:</strong>
-              <br />
-              Domingos 10:00–12:00 y 18:00–20:00
-              <br />
-              Martes 20:00–21:30
-              <br />
-              Jueves 20:00–21:30
-            </p>
-            <p>
-              <Youtube className="inline-icon" />{" "}
+        <div className="info-block">
+          <h2>Contacto</h2>
+          <ul className="contact-list">
+            <li>
+              <MapPin aria-hidden="true" />
+              <span>Camí de la Donació, 89, 12004, Castellón de la Plana</span>
+            </li>
+            <li>
+              <Phone aria-hidden="true" />
+              <a href="tel:+34687210586">+34 687-210-586</a>
+            </li>
+            <li>
+              <Mail aria-hidden="true" />
+              <a href="mailto:biserica_ebenezer@yahoo.es">biserica_ebenezer@yahoo.es</a>
+            </li>
+            <li>
+              <MessageCircle aria-hidden="true" />
+              <span>WhatsApp: +34 624 227 214</span>
+            </li>
+            <li>
+              <Youtube aria-hidden="true" />
               <a
                 href="https://www.youtube.com/@bisericaebenezercastellon"
                 target="_blank"
@@ -605,9 +670,9 @@ function App() {
               >
                 youtube.com/@bisericaebenezercastellon
               </a>
-            </p>
-            <p>
-              <Globe className="inline-icon" />
+            </li>
+            <li>
+              <Globe aria-hidden="true" />
               <a
                 href="https://www.bisericaebenezer.com"
                 target="_blank"
@@ -615,37 +680,31 @@ function App() {
               >
                 www.bisericaebenezer.com
               </a>
-            </p>
-            <p>
-              <MessageCircle className="inline-icon" />{" "}
-              <strong>WhatsApp:</strong> +34 624 227 214
-            </p>
-          </div>
-
-          <div className="contact-box">
-            <a
-              href="https://wa.me/34637951683?text=Hola!%20Quisiera%20más%20información%20sobre%20la%20transmisión"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-contact"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="22"
-                height="22"
-                viewBox="0 0 24 24"
-                fill="white"
-                style={{ marginRight: "8px" }}
-              >
-                <path d="M12.04 2C6.49 2 2 6.47 2 11.99c0 2.11.57 4.05 1.63 5.79L2 22l4.41-1.61c1.67.91 3.56 1.39 5.63 1.39h.01c5.55 0 10.04-4.47 10.04-9.99C22.08 6.47 17.59 2 12.04 2zm5.69 14.31c-.24.68-1.38 1.3-1.89 1.38-.48.07-1.08.1-1.74-.11-.4-.13-.92-.29-1.58-.57-2.78-1.19-4.6-3.97-4.74-4.15-.14-.18-1.13-1.49-1.13-2.84 0-1.35.72-2.02.98-2.3.26-.28.57-.35.76-.35.18 0 .38.01.55.01.18 0 .42-.07.65.5.24.57.82 1.98.89 2.12.07.14.11.3.02.48-.09.18-.13.3-.25.46-.13.16-.27.36-.39.49-.13.14-.27.29-.12.57.14.28.61.99 1.31 1.6.9.8 1.65 1.05 1.94 1.19.3.14.46.12.63-.07.18-.2.72-.83.92-1.12.2-.28.39-.23.65-.14.26.09 1.64.77 1.92.9.28.14.47.2.54.31.06.11.06.64-.18 1.32z" />
-              </svg>
-              SOLICITA UN TÉCNICO
-            </a>
-          </div>
+            </li>
+          </ul>
+          <a
+            href="https://wa.me/34637951683?text=Hola!%20Quisiera%20más%20información%20sobre%20la%20transmisión"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn btn-primary"
+          >
+            Solicita un técnico
+          </a>
         </div>
-      </div>
+      </section>
 
-      <footer className="footer">© EBEN-EZER Media 2025</footer>
+      <footer className="footer">
+        <span>© EBEN-EZER Media 2025</span>
+        {!user && (
+          <button
+            className="footer-link"
+            onClick={() => setShowAccess((v) => !v)}
+            aria-expanded={showAccess}
+          >
+            Acceso traductores
+          </button>
+        )}
+      </footer>
     </div>
   );
 }

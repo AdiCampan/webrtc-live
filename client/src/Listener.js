@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import "./Listener.css";
+import StitchMeter from "./StitchMeter";
 import { v4 as uuidv4 } from "uuid";
 import { resolveStreamRecoveryAction, shouldRequestOfferOnBroadcastActive } from "./signalingReconnect";
 
@@ -42,7 +43,6 @@ function Listener({ signalingServer, language, setRole, onBackgroundTick }) {
   const silenceAudioRef = useRef(null); // Ref para el audio de silencio
   const videoHackRef = useRef(null); // Referencia para el video dummy
   const canvasHackRef = useRef(null); // Canvas para el truco del píxel móvil
-  const canvasRef = useRef(null);
   const [status, setStatus] = useState("idle");
   const [isStarted, setIsStarted] = useState(false);
   const [debugInfo, setDebugInfo] = useState(""); // Info para debuggear en movil
@@ -53,7 +53,6 @@ function Listener({ signalingServer, language, setRole, onBackgroundTick }) {
   const analyserRef = useRef(null);
   const dataArrayRef = useRef(null);
   const wakeLockRef = useRef(null); // Referencia para el Wake Lock
-  const animationRef = useRef(null);
   const [clientId] = useState(uuidv4());
 
   const requestOffer = () => {
@@ -84,32 +83,6 @@ function Listener({ signalingServer, language, setRole, onBackgroundTick }) {
       })
     );
     console.log("📋 Listener re-registrado para idioma", language);
-  };
-
-  const drawSpectrum = () => {
-    if (!analyserRef.current || !canvasRef.current) return;
-    const canvas = canvasRef.current;
-    const ctx = canvas.getContext("2d");
-    const bufferLength = analyserRef.current.frequencyBinCount;
-    const dataArray = dataArrayRef.current;
-
-    const draw = () => {
-      animationRef.current = requestAnimationFrame(draw);
-      analyserRef.current.getByteFrequencyData(dataArray);
-
-      ctx.fillStyle = "rgba(0, 0, 0, 0.1)";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      const barWidth = (canvas.width / bufferLength) * 2.5;
-      let x = 0;
-      for (let i = 0; i < bufferLength; i++) {
-        const barHeight = dataArray[i] / 2;
-        ctx.fillStyle = `rgb(${barHeight + 100}, 200, 100)`;
-        ctx.fillRect(x, canvas.height - barHeight, barWidth, barHeight);
-        x += barWidth + 1;
-      }
-    };
-    draw();
   };
 
   const setupAudioClock = async (ctx) => {
@@ -213,7 +186,6 @@ function Listener({ signalingServer, language, setRole, onBackgroundTick }) {
       analyserRef.current = analyser;
       dataArrayRef.current = dataArray;
 
-      drawSpectrum();
     } catch (err) {
       console.warn("No se pudo inicializar visualizador:", err);
     }
@@ -437,7 +409,6 @@ function Listener({ signalingServer, language, setRole, onBackgroundTick }) {
         audioWorkletNodeRef.current = null;
       }
       signalingServer.removeEventListener("open", maybeRequest);
-      cancelAnimationFrame(animationRef.current);
       audioContextRef.current?.close();
       audioContextRef.current = null;
     };
@@ -557,38 +528,76 @@ function Listener({ signalingServer, language, setRole, onBackgroundTick }) {
     }
   };
 
+  const langName =
+    language === "es" ? "Español" : language === "en" ? "English" : "Română";
+  const connected = status === "connected";
+  const statusKind = connected
+    ? "live"
+    : status === "error"
+      ? "error"
+      : status === "idle"
+        ? "off"
+        : "warn";
+
+  const hidden = {
+    silenceAudio: {
+      position: "fixed",
+      bottom: 0,
+      opacity: 0.01,
+      pointerEvents: "none",
+      width: "1px",
+      height: "1px",
+    },
+    video: {
+      position: "fixed",
+      bottom: "10px",
+      left: "10px",
+      width: "10px",
+      height: "10px",
+      opacity: 0.05, // Un poco más visible para que Safari no lo descarte
+      pointerEvents: "none",
+      zIndex: 9999,
+      background: "black",
+    },
+    canvas: { position: "fixed", left: "-100px", pointerEvents: "none" },
+    stream: {
+      position: "fixed",
+      bottom: "2px",
+      right: "2px",
+      opacity: 0.05,
+      pointerEvents: "none",
+      width: "2px",
+      height: "2px",
+      zIndex: 9998,
+    },
+  };
+
+  const retry = () => {
+    if (pcRef.current) {
+      try {
+        pcRef.current.close();
+      } catch {}
+      pcRef.current = null;
+    }
+    candidateQueueRef.current = [];
+    requestOffer();
+  };
+
   return (
     <div className="listener-wrapper">
-      <h3 className="listener-title">
-        🎧 Escuchando en{" "}
-        {language === "es"
-          ? "Español"
-          : language === "en"
-            ? "Inglés"
-            : "Rumano"}
-      </h3>
-
-      {/* 
-        HACKS DE AUDIO Y VIDEO: 
-        Cambiamos 'display: none' por visibilidad mínima para que el navegador 
-        no considere estos elementos como 'inactivos' en segundo plano.
+      {/*
+        HACKS DE AUDIO Y VIDEO:
+        Visibilidad mínima (no display:none) para que el navegador no los
+        considere inactivos en segundo plano. No tocar.
       */}
       <audio
         ref={silenceAudioRef}
         loop
         preload="auto"
         onEnded={() => {
-          // Si por alguna razón el loop falla, forzamos reinicio
           silenceAudioRef.current?.play().catch(() => {});
         }}
-        style={{ 
-          position: 'fixed', 
-          bottom: 0, 
-          opacity: 0.01, 
-          pointerEvents: 'none', 
-          width: '1px', 
-          height: '1px' 
-        }}
+        style={hidden.silenceAudio}
       >
         <source src="/silence.mp3" type="audio/mpeg" />
       </audio>
@@ -599,135 +608,76 @@ function Listener({ signalingServer, language, setRole, onBackgroundTick }) {
         muted
         loop
         preload="auto"
-        style={{
-          position: "fixed",
-          bottom: "10px",
-          left: "10px",
-          width: "10px",
-          height: "10px",
-          opacity: 0.05, // Un poco más visible para que Safari no lo descarte
-          pointerEvents: "none",
-          zIndex: 9999,
-          background: "black"
-        }}
-        onPlaying={() => setDebugInfo(prev => prev.includes("Video PLAY") ? prev : prev + " | Video PLAY")}
+        style={hidden.video}
+        onPlaying={() =>
+          setDebugInfo((prev) =>
+            prev.includes("Video PLAY") ? prev : prev + " | Video PLAY"
+          )
+        }
       >
         <source src="/screenshare.webm" type="video/webm" />
       </video>
 
-      {/* Canvas oculto para el truco del píxel */}
-      <canvas 
-        ref={canvasHackRef} 
-        width="1" 
-        height="1" 
-        style={{ position: 'fixed', left: '-100px', pointerEvents: 'none' }}
-      />
+      <canvas ref={canvasHackRef} width="1" height="1" style={hidden.canvas} />
 
-      {/* 📹 TRUCO CRÍTICO (Round 4): <video> para el stream de audio WebRTC.
-          Debe ser ligeramente visible (no display:none, no opacity:0) para que
-          Chrome Android lo adopte como sesión multimedia y muestre la notificación
-          de pantalla de bloqueo — sin esto, Android mata el audio en segundo plano. */}
-      <video
-        ref={audioRef}
-        autoPlay
-        playsInline
-        style={{ 
-          position: 'fixed', 
-          bottom: '2px', 
-          right: '2px',
-          opacity: 0.05,
-          pointerEvents: 'none', 
-          width: '2px', 
-          height: '2px',
-          zIndex: 9998
-        }}
-      />
+      {/* <video> del stream WebRTC: debe ser ligeramente visible para que Chrome
+          Android lo adopte como sesión multimedia (audio en segundo plano). */}
+      <video ref={audioRef} autoPlay playsInline style={hidden.stream} />
+
+      <p className="player-kicker">
+        <span className={`lamp lamp-${statusKind}`} aria-hidden="true" />
+        {langName}
+      </p>
 
       {!isStarted ? (
-        <div className="start-container" style={{ textAlign: "center", padding: "40px" }}>
+        <div className="player-start">
+          <h2 className="player-title">
+            {language === "es" ? "Escucha" : language === "en" ? "Listen" : "Ascultă"}
+          </h2>
           <button
-            className="btn-start-audio"
+            className="btn btn-primary btn-big"
             onClick={handleStart}
             disabled={isActivating}
-            style={{
-              padding: "20px 40px",
-              fontSize: "24px",
-              background: isActivating ? "#95a5a6" : "#2ecc71",
-              color: "white",
-              border: "none",
-              borderRadius: "50px",
-              cursor: isActivating ? "default" : "pointer",
-              boxShadow: "0 4px 15px rgba(46, 204, 113, 0.4)",
-              transition: "all 0.2s",
-              opacity: isActivating ? 0.7 : 1
-            }}
           >
-            {isActivating ? "⌛ Activando..." : "🔊 Tocar para Activar Audio"}
+            {isActivating ? "Activando…" : "Tocar para activar el audio"}
           </button>
-          <p style={{ marginTop: "20px", color: "#666" }}>
-            Necesario para escuchar en segundo plano
-          </p>
-          {debugInfo && <div style={{ fontSize: '10px', color: '#888', marginTop: '10px' }}>{debugInfo}</div>}
-          <button className="btn-back" onClick={() => handleBack()} style={{ marginTop: "20px" }}>
-            ← Volver
+          <p className="player-help">Necesario para escuchar en segundo plano.</p>
+          {debugInfo && <div className="player-debug">{debugInfo}</div>}
+          <button className="btn btn-ghost" onClick={() => handleBack()}>
+            Volver
           </button>
         </div>
       ) : (
         <>
-          {/* Info de Debug para el usuario */}
-          {debugInfo && (
-            <div style={{ fontSize: '10px', color: '#555', marginBottom: '5px' }}>
-              {debugInfo}
-            </div>
-          )}
+          <h2 className="player-title">
+            {language === "es" ? "Escucha" : language === "en" ? "Listen" : "Ascultă"}
+          </h2>
 
-          {/* Controles de audio customizados para visualizar estado */}
-          <div style={{ padding: '10px', background: '#222', borderRadius: '8px', marginBottom: '10px' }}>
-            <p style={{ margin: 0, fontSize: '0.9em', color: '#aaa' }}>
-              {status === 'connected' ? '🔊 Audio en Vivo Activo' : '📡 Sincronizando...'}
-            </p>
+          <div className={`player-meter ${connected ? "is-live" : ""}`}>
+            <StitchMeter
+              analyserRef={analyserRef}
+              active={connected}
+              label={connected ? "Nivel del audio en directo" : undefined}
+            />
           </div>
 
-          <canvas
-            ref={canvasRef}
-            width={300}
-            height={80}
-            style={{
-              width: "100%",
-              height: "80px",
-              background: "#111",
-              borderRadius: "12px",
-              marginTop: "10px",
-            }}
-          ></canvas>
-
-          <div className={`listener-status ${status}`}>
-            {status === "idle" && <span>🛑 No hay transmisión activa</span>}
-            {status === "requesting" && <span>📡 Solicitando conexión...</span>}
-            {status === "connecting" && <span>🔄 Conectando al transmisor...</span>}
-            {status === "connected" && <span>✅ Transmisión en vivo</span>}
-            {status === "error" && <span>⚠️ Error de conexión</span>}
+          <div className={`listener-status ${status}`} role="status" aria-live="polite">
+            <span className={`lamp lamp-${statusKind}`} aria-hidden="true" />
+            {status === "idle" && <span>No hay transmisión activa</span>}
+            {status === "requesting" && <span>Solicitando conexión…</span>}
+            {status === "connecting" && <span>Conectando con el transmisor…</span>}
+            {status === "connected" && <span>Escuchando transmisión en directo</span>}
+            {status === "error" && <span>Error de conexión</span>}
           </div>
+
+          {debugInfo && <div className="player-debug">{debugInfo}</div>}
 
           <div className="listener-buttons">
-            <button className="btn-back" onClick={() => handleBack()}>
-              ← Volver
+            <button className="btn btn-ghost" onClick={() => handleBack()}>
+              Volver
             </button>
-            <button
-              className="btn-retry"
-              onClick={() => {
-                if (pcRef.current) {
-                  try {
-                    pcRef.current.close();
-                  } catch { }
-                  pcRef.current = null;
-                }
-                cancelAnimationFrame(animationRef.current);
-                candidateQueueRef.current = [];
-                requestOffer();
-              }}
-            >
-              Reintentar 🔄
+            <button className="btn btn-dashed" onClick={retry}>
+              Reintentar
             </button>
           </div>
         </>

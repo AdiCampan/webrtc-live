@@ -1,156 +1,65 @@
-/* Listener.css */
-
-/* Contenedor de la tarjeta de oyente */
-.listener-card {
-  background: rgba(255, 255, 255, 0.1); /* translúcido */
-  backdrop-filter: blur(10px);
-  border-radius: 1.5rem;
-  padding: 2rem;
+/* Reproductor del oyente (interior oscuro). Colores y variables: App.css */
+.listener-wrapper {
+  max-width: 640px;
+  margin: 0 auto;
+}
+.player-kicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-weight: 700;
+  color: var(--muted-dark);
+}
+.player-title {
+  margin: 12px 0 24px;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: clamp(56px, 12vw, 96px);
+  line-height: 1;
+}
+.player-start {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+.player-help {
+  margin: 0;
+  color: var(--muted-dark);
+}
+.player-debug {
+  font-size: 12px;
+  color: var(--muted-dark);
+  overflow-wrap: anywhere;
+}
+.listener-status {
+  display: flex;
   align-items: center;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
-  width: 100%;
-  max-width: 500px;
-  margin: 1rem 0;
+  gap: 10px;
+  margin: 18px 0 28px;
+  font-size: 18px;
+  color: var(--muted-dark);
 }
-
-/* Título */
-.listener-title {
-  text-align: center;
-  font-size: 0.9rem;
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.85);
-  margin: 4px 0 4px 0;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-}
-
-/* Reproductor de audio */
-.listener-card audio {
-  width: 100%;
-  border-radius: 1rem;
-  outline: none;
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
-  background: rgba(255, 255, 255, 0.05);
-}
-
-/* Responsive para móviles */
-@media (max-width: 480px) {
-  .listener-card {
-    padding: 1.5rem;
-  }
-
-  .listener-card h2 {
-    font-size: 1.25rem;
-  }
-}
-
-@media (max-width: 480px) {
-  .listener-card {
-    width: 95%;
-    padding: 1rem;
-  }
-
-  .listener-card audio {
-    width: 100%;
-    height: 50px; /* un tamaño cómodo */
-  }
-
-  canvas {
-    width: 100% !important; /* visualizador de audio ajustable */
-    height: 80px !important;
-  }
+.listener-status.connected {
+  color: var(--white);
 }
 .listener-buttons {
   display: flex;
-  justify-content: center;
+  flex-wrap: wrap;
   gap: 12px;
-  margin-top: 15px;
 }
-
-/* Botón base */
-.listener-buttons button {
-  padding: 8px 18px;
-  border: none;
-  border-radius: 8px;
-  font-size: 0.95rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease;
+.listener-buttons .btn {
+  color: var(--white);
 }
-
-/* ← Volver */
-.btn-back {
-  background: #444;
-  color: #fff;
+.player-start .btn-ghost {
+  color: var(--white);
 }
-
-.btn-back:hover {
-  background: #666;
-}
-
-/* 🔄 Reintentar */
-.btn-retry {
-  background: #0078ff;
-  color: #fff;
-}
-
-.btn-retry:hover {
-  background: #005ecc;
-}
-
-/* Efecto de clic */
-.listener-buttons button:active {
-  transform: scale(0.97);
-}
-/* Estado general */
-.listener-status {
-  margin-top: 10px;
-  text-align: center;
-  font-size: 1rem;
-  font-weight: 500;
-  padding: 6px 12px;
-  border-radius: 8px;
-  width: fit-content;
-  margin-left: auto;
-  margin-right: auto;
-  transition: all 0.3s ease;
-}
-
-/* Colores según estado */
-.listener-status.idle {
-  color: #ccc;
-  background: rgba(255, 255, 255, 0.05);
-}
-
-.listener-status.requesting,
-.listener-status.connecting {
-  color: #ffcc00;
-  background: rgba(255, 204, 0, 0.1);
-  animation: pulse 1.2s infinite;
-}
-
-.listener-status.connected {
-  color: #00ff99;
-  background: rgba(0, 255, 153, 0.1);
-  box-shadow: 0 0 8px rgba(0, 255, 153, 0.3);
-}
-
-.listener-status.error {
-  color: #ff6666;
-  background: rgba(255, 102, 102, 0.1);
-}
-
-/* Animación de pulso para “conectando” */
-@keyframes pulse {
-  0% {
-    opacity: 1;
+@media (max-width: 480px) {
+  .listener-buttons .btn {
+    flex: 1 1 100%;
   }
-  50% {
-    opacity: 0.6;
-  }
-  100% {
-    opacity: 1;
+  .player-start .btn-big {
+    width: 100%;
   }
 }

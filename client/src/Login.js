@@ -34,24 +34,34 @@ function Login({ onLogin }) {
   };
 
   return (
-    <div className="login-container">
-      <h2>🔐 Acceso Administrador</h2>
+    <form
+      className="login-container"
+      onSubmit={(e) => {
+        e.preventDefault();
+        handleLogin();
+      }}
+    >
+      <h2>Acceso traductores</h2>
+      <label htmlFor="login-user">Usuario</label>
       <input
+        id="login-user"
         type="text"
-        placeholder="Usuario"
+        autoComplete="username"
         value={username}
         onChange={(e) => setUsername(e.target.value)}
       />
+      <label htmlFor="login-pass">Contraseña</label>
       <input
+        id="login-pass"
         type="password"
-        placeholder="Contraseña"
+        autoComplete="current-password"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
       />
-      <button onClick={handleLogin} disabled={loading}>
+      <button type="submit" className="btn btn-primary" disabled={loading}>
         {loading ? "Validando..." : "Entrar"}
       </button>
-    </div>
+    </form>
   );
 }
 

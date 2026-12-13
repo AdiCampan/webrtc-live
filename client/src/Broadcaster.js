@@ -1,9 +1,6 @@
 import React, { useRef, useEffect, useState } from "react";
 import "./Broadcaster.css";
-import spanishFlag from "./Assets/spanish-flag4.webp";
-import englishFlag from "./Assets/english-flag.webp";
-import romanianFlag from "./Assets/romanian-flag2.webp";
-import liveMicIcon from "./Assets/live.png";
+import StitchMeter from "./StitchMeter";
 
 // 🔹 Configuración ICE desde variables de entorno
 const rtcConfig = {
@@ -55,12 +52,8 @@ function Broadcaster({
   const [prevCount, setPrevCount] = useState(0);
   const [pop, setPop] = useState(false);
 
-  const canvasRef = useRef(null);
   const audioCtxRef = useRef(null);
   const analyserRef = useRef(null);
-  const dataFreqRef = useRef(null);
-  const dataWaveRef = useRef(null);
-  const animRef = useRef(null);
   const heartbeatRef = useRef(null); // 🔹 Heartbeat para mantener registro activo
 
   // Enumerar micrófonos
@@ -354,58 +347,6 @@ function Broadcaster({
         );
         src.connect(analyser);
 
-        dataFreqRef.current = new Uint8Array(analyser.frequencyBinCount);
-        dataWaveRef.current = new Uint8Array(analyser.fftSize);
-
-        const draw = () => {
-          const canvas = canvasRef.current;
-          if (!canvas) {
-            animRef.current = requestAnimationFrame(draw);
-            return;
-          }
-
-          const ctx = canvas.getContext("2d");
-          const rect = canvas.getBoundingClientRect();
-          
-          // 🔹 OPTIMIZACIÓN: Solo redimensionar si el tamaño ha cambiado
-          // Redimensionar el canvas en cada frame (60fps) es muy costoso y causa glitches
-          if (canvas.width !== rect.width || canvas.height !== rect.height) {
-            canvas.width = rect.width;
-            canvas.height = rect.height;
-          }
-          
-          const width = canvas.width;
-          const height = canvas.height;
-
-          ctx.clearRect(0, 0, width, height);
-
-          analyser.getByteTimeDomainData(dataWaveRef.current);
-          ctx.lineWidth = 2;
-          ctx.strokeStyle = "lime";
-          ctx.beginPath();
-          let x = 0;
-          const slice = width / dataWaveRef.current.length;
-          for (let i = 0; i < dataWaveRef.current.length; i++) {
-            const v = dataWaveRef.current[i] / 128.0;
-            const y = (v * height) / 2;
-            if (i === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
-            x += slice;
-          }
-          ctx.stroke();
-
-          analyser.getByteFrequencyData(dataFreqRef.current);
-          const barWidth = Math.max(1, width / dataFreqRef.current.length);
-          for (let i = 0; i < dataFreqRef.current.length; i++) {
-            const barHeight = (dataFreqRef.current[i] / 255) * height;
-            ctx.fillStyle = "rgba(0,255,255,0.4)";
-            ctx.fillRect(i * barWidth, height - barHeight, barWidth, barHeight);
-          }
-
-          animRef.current = requestAnimationFrame(draw);
-        };
-
-        animRef.current = requestAnimationFrame(draw);
       } catch (err) {
         console.error("❌ Error accediendo micrófono:", err);
         return;
@@ -485,7 +426,7 @@ function Broadcaster({
 
     Object.values(peers.current).forEach((p) => p.close());
     peers.current = {};
-    if (animRef.current) cancelAnimationFrame(animRef.current);
+    analyserRef.current = null;
     if (audioCtxRef.current && audioCtxRef.current.state !== "closed")
       audioCtxRef.current.close().catch(() => {});
 
@@ -505,7 +446,6 @@ function Broadcaster({
       streamRef.current = null;
       Object.values(peers.current).forEach((p) => p.close());
       peers.current = {};
-      if (animRef.current) cancelAnimationFrame(animRef.current);
       if (audioCtxRef.current && audioCtxRef.current.state !== "closed")
         audioCtxRef.current.close().catch(() => {});
       if (onBroadcastingState) onBroadcastingState(false);
@@ -517,31 +457,39 @@ function Broadcaster({
     stopBroadcast();
   };
 
+  const chosenName =
+    selectedLanguage === "es"
+      ? "Español"
+      : selectedLanguage === "en"
+        ? "English"
+        : "Română";
+
   return (
     <div className="broadcaster-container">
       {reconnecting && (
-        <div className="reconnecting-overlay">
+        <div className="reconnecting-overlay" role="status" aria-live="polite">
+          <span className="lamp lamp-warn" aria-hidden="true" />
           <span>Reconectando con el servidor...</span>
         </div>
       )}
       {!language && !selectedLanguage ? (
         <>
-          <h3>🎙️ Selecciona el idioma que deseas transmitir</h3>
-          <div className="language-buttons">
+          <h2 className="broadcaster-title">
+            Selecciona el idioma que deseas transmitir
+          </h2>
+          <div className="broadcaster-choices">
             {[
-              { code: "es", label: "Emitir", img: spanishFlag },
-              { code: "en", label: "Broadcast", img: englishFlag },
-              { code: "ro", label: "Transmite", img: romanianFlag },
-            ].map(({ code, label, img }) => (
-              <div className="language-option" key={code}>
-                <button
-                  className="btn-language"
-                  onClick={() => setSelectedLanguage(code)}
-                >
-                  <img src={img} alt={label} />
-                </button>
-                <span className="btn-label">{label}</span>
-              </div>
+              { code: "es", label: "Español" },
+              { code: "en", label: "English" },
+              { code: "ro", label: "Română" },
+            ].map(({ code, label }) => (
+              <button
+                key={code}
+                className="choice"
+                onClick={() => setSelectedLanguage(code)}
+              >
+                {label}
+              </button>
             ))}
           </div>
         </>
@@ -549,18 +497,11 @@ function Broadcaster({
         <div className="broadcast-panel">
           {!broadcasting ? (
             <>
-              <h3 className="broadcast-title">
-                🚀 Transmitiendo en{" "}
-                <span className="lang-highlight">
-                  {selectedLanguage === "es"
-                    ? "Español"
-                    : selectedLanguage === "en"
-                    ? "Inglés"
-                    : "Rumano"}
-                </span>
-              </h3>
+              <h2 className="broadcaster-title">
+                Transmitiendo en <span className="lang-highlight">{chosenName}</span>
+              </h2>
               <div className="mic-selector">
-                <label htmlFor="mic">🎤 Micrófono:</label>
+                <label htmlFor="mic">Micrófono:</label>
                 <select
                   id="mic"
                   value={selectedDeviceId || ""}
@@ -573,43 +514,45 @@ function Broadcaster({
                   ))}
                 </select>
               </div>
-              <button
-                className="broadcast-btn"
-                onClick={() => startBroadcast(selectedLanguage || language)}
-              >
-                🚀 Iniciar Transmisión
-              </button>
-              <button className="back-btn" onClick={handleBack}>
-                ⬅️ Volver
-              </button>
+              <div className="broadcaster-actions">
+                <button
+                  className="btn btn-primary btn-big"
+                  onClick={() => startBroadcast(selectedLanguage || language)}
+                >
+                  Iniciar transmisión
+                </button>
+                <button className="btn btn-ghost" onClick={handleBack}>
+                  Volver
+                </button>
+              </div>
             </>
           ) : (
             <div className="broadcasting-section">
               <div className="broadcasting-header">
-                <img src={liveMicIcon} alt="live icon" className="live-icon" />
-                <h3 className="broadcasting-text">
-                  Emitiendo en{" "}
-                  {selectedLanguage === "es"
-                    ? "Español"
-                    : selectedLanguage === "en"
-                    ? "Inglés"
-                    : "Rumano"}
-                </h3>
+                <span className="lamp lamp-live" aria-hidden="true" />
+                <h2 className="broadcasting-text">
+                  Transmitiendo en {chosenName}
+                </h2>
                 <span
                   className={`listener-count-broadcaster ${pop ? "pop" : ""}`}
+                  aria-live="polite"
                 >
-                  👂 {listenerCounts[selectedLanguage] || 0} oyentes
+                  Oyentes: {listenerCounts[selectedLanguage] || 0}
                 </span>
               </div>
-              <canvas
-                ref={canvasRef}
-                width={600}
-                height={200}
-                className="audio-visualizer"
-              />
-              <button className="stop-btn" onClick={handleBack}>
-                🛑 Parar Transmisión
-              </button>
+              <div className="meter-label">Nivel del micrófono</div>
+              <div className="player-meter is-live">
+                <StitchMeter
+                  analyserRef={analyserRef}
+                  active={broadcasting}
+                  label="Nivel del micrófono"
+                />
+              </div>
+              <div className="broadcaster-actions">
+                <button className="btn btn-primary btn-big" onClick={handleBack}>
+                  Detener transmisión
+                </button>
+              </div>
             </div>
           )}
         </div>

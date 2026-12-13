@@ -70,12 +70,12 @@ const Countdown = ({ targetDate, onSetTargetDate, role }) => {
   if (!timeLeft) {
     return (
       <div className="countdown-box">
-        <h2>⏰ Próxima emisión</h2>
+        <h2 className="countdown-title">Próxima emisión</h2>
         <p>¡Ya comenzó o terminó el evento!</p>
 
         {role === "broadcaster" && (
           <div className="set-next-event">
-            <h3>📅 Programar próxima emisión</h3>
+            <h3>Programar próxima emisión</h3>
             <input
               type="datetime-local"
               value={
@@ -105,7 +105,7 @@ const Countdown = ({ targetDate, onSetTargetDate, role }) => {
         ✖
       </button> */}
 
-      <h2>⏰ Próxima emisión</h2>
+      <h2 className="countdown-title">Próxima emisión</h2>
       <div className="countdown-timer">
         {Object.entries(timeLeft).map(([label, value]) => (
           <span key={label}>
@@ -119,11 +119,11 @@ const Countdown = ({ targetDate, onSetTargetDate, role }) => {
         onClick={handleReminder}
         disabled={reminderSet}
       >
-        {reminderSet ? "🔔 Recordatorio activado" : "🔔 Recordar"}
+        {reminderSet ? "Recordatorio activado" : "Recordar"}
       </button>
       {role === "broadcaster" && (
         <div className="set-next-event">
-          <h3>📅 Programar próxima emisión</h3>
+          <h3>Programar próxima emisión</h3>
           <input
             type="datetime-local"
             value={targetDate ? formatLocalDateTime(targetDate) : ""}

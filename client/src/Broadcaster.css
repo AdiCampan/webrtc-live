@@ -1,311 +1,116 @@
-/* ───────────────────────────────
-   🎙️ Broadcaster Stylesheet
-   Limpio y responsive
-   ─────────────────────────────── */
-
-/* 📦 Contenedor principal del broadcaster */
+/* Panel del traductor (interior oscuro). Colores y variables: App.css */
 .broadcaster-container {
+  position: relative;
+  max-width: 760px;
+  margin: 0 auto;
+  color: var(--white);
+}
+.reconnecting-overlay {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  width: 100%;
-  height: 100%; /* ocupe todo el contenedor padre */
-  margin: 0;
-  padding: 1rem;
-  box-sizing: border-box;
-  background: rgba(255, 255, 255, 0.05);
-  border-radius: 1rem;
-  overflow: hidden; /* evita que elementos sobresalgan */
-}
-
-/* Contenido interno sin caja adicional */
-.language-buttons,
-h2 {
-  background: none;
-  border-radius: 0;
-  box-shadow: none;
-}
-
-/* Panel central: transparente para evitar cajas internas con sombra */
-.broadcast-panel {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  background: none;
-  box-shadow: none;
-  width: 100%;
-  margin: auto;
-  /* padding: 1rem; */
-  box-sizing: border-box;
-}
-
-/* ───────────────────────────────
-   🏷️ Título y texto principal
-   ─────────────────────────────── */
-.broadcast-title {
-  font-size: 1.3rem;
-  font-weight: 600;
-  color: #fff;
-  margin-bottom: 1rem;
-  text-align: center;
-}
-
-.lang-highlight {
-  color: #ff4b2b;
+  gap: 10px;
+  margin-bottom: 20px;
+  padding: 12px 16px;
+  border: 2px dashed var(--amber);
+  border-radius: 6px;
+  color: var(--amber);
   font-weight: 700;
 }
-
-/* ───────────────────────────────
-   🎤 Selector de micrófono
-   ─────────────────────────────── */
+.broadcaster-title,
+.broadcasting-text {
+  margin: 0 0 24px;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: clamp(32px, 5vw, 48px);
+  line-height: 1.05;
+}
+.lang-highlight {
+  color: var(--red-light);
+}
+.broadcaster-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.choice {
+  flex: 1 1 140px;
+  min-height: 64px;
+  border-radius: 6px;
+  border: 2px dashed rgba(246, 242, 239, 0.6);
+  background: transparent;
+  color: var(--white);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 28px;
+  cursor: pointer;
+  transition: transform 120ms var(--ease), background-color 200ms var(--ease);
+}
+.choice:hover {
+  background: var(--red);
+  border-style: solid;
+  border-color: var(--red);
+}
+.choice:active {
+  transform: scale(0.98);
+}
 .mic-selector {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.6rem;
-  color: #fff;
-  font-size: 1rem;
-  margin-bottom: 1rem;
-  flex-wrap: wrap;
-}
-
-.mic-selector label {
-  font-weight: 500;
-}
-
-.mic-selector select {
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
-  border: none;
-  border-radius: 0.6rem;
-  padding: 0.4rem 0.8rem;
-  font-size: 0.95rem;
-  outline: none;
-  transition: background 0.2s ease;
-}
-
-.mic-selector select:hover {
-  background: rgba(255, 255, 255, 0.2);
-}
-
-/* ───────────────────────────────
-   🚀 Botón principal de emisión
-   ─────────────────────────────── */
-.broadcast-btn {
-  width: 70%;
-  padding: 1rem;
-  font-size: 1.1rem;
-  font-weight: 700;
-  color: #fff;
-  border: none;
-  border-radius: 1rem;
-  cursor: pointer;
-  background: linear-gradient(45deg, #ff416c, #ff4b2b);
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
-  transition: all 0.3s ease;
-  text-align: center;
-}
-
-.broadcast-btn:hover:not(:disabled) {
-  transform: translateY(-3px);
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
-}
-
-.broadcast-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-/* ───────────────────────────────
-   🔴 Estado de transmisión activa
-   ─────────────────────────────── */
-/* Broadcaster.css */
-.listener-count-broadcaster {
-  display: inline-block;
-  font-weight: bold;
-  transition: transform 0.2s ease, color 0.2s ease;
-}
-
-.listener-count-broadcaster.pop {
-  transform: scale(1.5);
-  color: #00ff00; /* color temporal durante el pop */
-}
-
-.broadcast-btn.broadcasting {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  max-width: 600px;
-  background: linear-gradient(45deg, #666, #444);
-  color: #fff;
-  border: none;
-  border-radius: 1rem;
-  font-weight: 600;
-  opacity: 0.9;
-  cursor: not-allowed;
-  box-sizing: border-box;
-  font-size: 0.85rem;
-  gap: 5px;
-  padding: 0.5rem;
-}
-
-.broadcast-btn.broadcasting img {
-  width: 30px;
-  height: 30px;
-  object-fit: contain;
-  filter: brightness(1.2);
-  animation: pulse 1.4s infinite ease-in-out;
-}
-
-/* ───────────────────────────────
-   🛑 Botón de parar transmisión
-   ─────────────────────────────── */
-.stop-btn {
-  margin-top: 10px;
-  width: 100%;
-  max-width: 600px;
-  border: none;
-  border-radius: 1rem;
-  font-weight: 600;
-  background: #ff1744;
-  color: #fff;
-  cursor: pointer;
-  transition: all 0.25s ease;
-  padding: 1rem;
-  text-align: center;
-  font-size: 1rem;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
-  max-width: 100%;
-  padding: 0.6rem;
-  font-size: 0.9rem;
-}
-
-.stop-btn:hover {
-  background: #d32f2f;
-}
-
-/* ───────────────────────────────
-   ⬅️ Botón de volver
-   ─────────────────────────────── */
-.back-btn {
-  align-self: flex-start;
-  background: none;
-  border: none;
-  color: #fff;
-  font-size: 0.95rem;
-  cursor: pointer;
-  margin-bottom: 0.8rem;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  opacity: 0.8;
-  transition: all 0.2s ease;
-}
-
-.back-btn:hover {
-  opacity: 1;
-  transform: translateX(-2px);
-}
-
-.back-btn.secondary {
-  color: #ffbaba;
-  font-weight: 600;
-}
-
-/* ───────────────────────────────
-   🎛️ Sección activa de transmisión
-   ─────────────────────────────── */
-.broadcasting-section {
-  display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  height: 100%;
-  padding: 1rem;
-  box-sizing: border-box;
-  /* gap: 1rem; */
+  gap: 8px;
+  margin-bottom: 24px;
+}
+.mic-selector label {
+  font-weight: 700;
+  color: var(--muted-dark);
+}
+.mic-selector select {
+  min-height: 56px;
+  padding: 0 16px;
+  border-radius: 6px;
+  border: 2px solid rgba(246, 242, 239, 0.5);
+  background: var(--surface);
+  color: var(--white);
+  font-family: var(--body);
+  font-size: 18px;
+}
+.broadcaster-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+.broadcaster-actions .btn-ghost {
+  color: var(--white);
 }
 .broadcasting-header {
   display: flex;
-  flex-direction: row;
   align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  width: 100%;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 12px;
 }
-.live-icon {
-  width: 80px;
-  height: 80px;
-  object-fit: contain;
-  animation: pulse 1.4s infinite ease-in-out;
+.broadcasting-header .broadcasting-text {
+  margin: 0;
+  font-size: clamp(28px, 4vw, 40px);
 }
-.broadcasting-text {
-  font-size: 1rem;
-  font-weight: 600;
-  color: #fff;
-  text-align: center;
+.listener-count-broadcaster {
+  margin-left: auto;
+  font-weight: 700;
+  color: var(--muted-dark);
 }
-
-/* ───────────────────────────────
-   🎧 Canvas visualizador de audio
-   ─────────────────────────────── */
-
-.audio-visualizer {
-  background-color: #212121;
-  width: 100%;
-  max-height: 40%;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+.meter-label {
+  margin: 12px 0 8px;
+  font-weight: 700;
+  color: var(--muted-dark);
 }
-
-/* ───────────────────────────────
-   📱 Responsive (móviles y pantallas pequeñas)
-   ─────────────────────────────── */
-@media (max-width: 600px) {
-  .broadcast-btn {
-    width: 100%;
-    padding: 0.9rem;
-    font-size: 1rem;
-  }
-
-  .broadcast-btn.broadcasting {
-    font-size: 0.9rem;
-    gap: 6px;
-  }
-
-  .broadcast-btn.broadcasting img {
-    width: 20px;
-    height: 20px;
-  }
-
-  .live-icon {
-    width: 60px;
-    height: 60px;
-  }
-
-  .broadcasting-text {
-    font-size: 1rem;
-  }
-
-  .audio-visualizer {
-    max-height: 30%;
-  }
+.broadcasting-section .player-meter {
+  height: 150px;
+  padding: 16px;
+  border-radius: 6px;
+  background: var(--surface);
 }
-
-/* ───────────────────────────────
-   ✨ Animación opcional para el estado en vivo
-   ─────────────────────────────── */
-@keyframes pulse {
-  0%,
-  100% {
-    transform: scale(1);
-    opacity: 0.9;
-  }
-  50% {
-    transform: scale(1.05);
-    opacity: 1;
+@media (prefers-reduced-motion: reduce) {
+  .choice {
+    transition: none;
   }
 }
